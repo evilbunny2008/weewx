@@ -15,8 +15,9 @@ paths to the configuration file and to `weewxd`. It still sends the WeeWX
 version. Those details are now sent by a new service, `StdStationCensus`, to a
 separate endpoint on weewx.com. Each detail can be turned off in section
 `[StdRESTful] / [[StationCensus]]`. The census identifies an installation by a
-UUID, which `weectl station create` and `weectl station upgrade` generate and
-store in `weewx.conf`, instead of by its URL.
+UUID, which `weectl station create`, `weectl station reconfigure` and
+`weectl station upgrade --what config` generate and store in `weewx.conf`,
+instead of by its URL.
 Run `weectl rest show` to see, as JSON, what the registry and the census
 would send, without sending it.
 

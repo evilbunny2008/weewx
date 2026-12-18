@@ -320,7 +320,8 @@ const SVC_DEFS = [
   { id: 'StdRainRater', g: 2, mod: 'weewx.wxxtypes' },
   { id: 'StdDelta', g: 2, mod: 'weewx.wxxtypes' },
   { id: 'StdArchive', g: 3, mod: 'weewx.engine' },
-  { id: 'StdStationRegistry', g: 4, mod: 'weewx.restx', proto: 'StationRegistry', host: 'weewx.com/register', interval: 86400 },
+  { id: 'StdStationRegistry', g: 4, mod: 'weewx.restx', proto: 'StationRegistry', host: 'weewx.com/api/v2/stations', interval: 86400 },
+  { id: 'StdStationCensus', g: 4, mod: 'weewx.restx', proto: 'StationCensus', host: 'weewx.com/api/v2/census', interval: 86400 },
   { id: 'StdWunderground', g: 4, mod: 'weewx.restx', proto: 'Wunderground-PWS', host: 'weatherstation.wunderground.com' },
   { id: 'StdPWSweather', g: 4, mod: 'weewx.restx', proto: 'PWSWeather', host: 'pwsupdate.pwsweather.com' },
   { id: 'StdCWOP', g: 4, mod: 'weewx.restx', proto: 'CWOP', host: 'cwop.aprs.net:14580', interval: 600 },
@@ -1560,7 +1561,7 @@ async function processLifecycle() {
 // =====================================================================================
 function defaultConf() {
   return { station: 'Simulator', target_unit: US, calib: true, rapidfire: false, log_events: false,
-    rest: { StdStationRegistry: false, StdWunderground: true, StdPWSweather: false, StdCWOP: true, StdWOW: false, StdWOWBE: false, StdAWEKAS: true },
+    rest: { StdStationRegistry: false, StdStationCensus: false, StdWunderground: true, StdPWSweather: false, StdCWOP: true, StdWOW: false, StdWOWBE: false, StdAWEKAS: true },
     reports: { SeasonsReport: true, SmartphoneReport: false, MobileReport: false, StandardReport: false, FTP: false, RSYNC: false } };
 }
 const cloneConf = c => JSON.parse(JSON.stringify(c));
@@ -1658,7 +1659,7 @@ while True:
   db: { t: 'Database', f: 'src/weewx/manager.py', h: `<p><code>DBBinder.get_manager('wx_binding')</code> returns a <code>DaySummaryManager</code>. <code>addRecord(record, accumulator)</code> writes one row to <code>archive</code> and updates the <code>archive_day_*</code> tables. With <code>loop_hilo = True</code> the LOOP extremes are used, not just the averages.</p>
     <p>Readers are <code>xtypes</code>, the RESTful threads (<code>dayRain</code>, <code>rain24</code>) and the reports. Each thread opens its own manager for this.</p>` },
   rest: { t: 'RESTful uploads', f: 'src/weewx/restx.py', h: `<p>Every uploader comes in two parts. The service (<code>StdRESTful</code>) binds <code>NEW_ARCHIVE_RECORD</code> and only puts the record into a <code>queue.Queue</code>. A <code>RESTThread</code> takes it from there, adds rain totals from the database (<code>get_record()</code>), builds the URL and sends it with <code>post_with_retries()</code> (<code>max_tries</code> = 3, <code>retry_wait</code> = 5 s).</p>
-    <p>Without configuration the service binds nothing: "Posting not enabled". The switches on the pills change <code>weewx.conf</code> and take effect after a restart. CWOP posts at most every 600 s, StationRegistry once a day.</p>
+    <p>Without configuration the service binds nothing: "Posting not enabled". The switches on the pills change <code>weewx.conf</code> and take effect after a restart. CWOP posts at most every 600 s, StationRegistry and StationCensus once a day.</p>
     <p>"Disconnect internet" shows the engine carrying on while the queues fill up.</p>` },
   cloud: { t: 'Internet', f: '—', h: `<p>Upload destinations. The MainThread never waits for them.</p>` },
   report: { t: 'Reports', f: 'src/weewx/reportengine.py', h: `<p><code>StdReport</code> remembers the record on NEW_ARCHIVE_RECORD and starts a <code>StdReportEngine</code> thread on POST_LOOP. If the previous thread is still running (and younger than <code>max_wait</code> = 600 s), this run is skipped.</p>

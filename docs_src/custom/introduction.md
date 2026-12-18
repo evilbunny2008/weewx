@@ -239,7 +239,7 @@ install of WeeWX includes the following services:
         <td>Archive any new data to the SQL databases.</td>
     </tr>
     <tr>
-        <td class="code first_col">weewx.restx.StdStationRegistry<br/> weewx.restx.StdWunderground<br/>
+        <td class="code first_col">weewx.restx.StdStationRegistry<br/> weewx.restx.StdStationCensus<br/> weewx.restx.StdWunderground<br/>
             weewx.restx.StdPWSweather<br/> weewx.restx.StdCWOP<br/> weewx.restx.StdWOW<br/>weewx.restx.StdAWEKAS
         </td>
         <td>Various <a href="https://en.wikipedia.org/wiki/Representational_State_Transfer"> RESTful services</a>
