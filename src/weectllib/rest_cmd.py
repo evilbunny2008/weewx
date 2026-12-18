@@ -5,6 +5,7 @@
 #
 """List RESTful services and force uploads on demand."""
 
+import contextlib
 import sys
 
 import weecfg
@@ -19,7 +20,17 @@ rest_run_usage = f"""  {bcolors.BOLD}weectl rest run [NAME ...]
             [--config=FILENAME]{bcolors.ENDC}
 """
 
-rest_usage = '\n     '.join((rest_list_usage, rest_run_usage))
+rest_show_usage = f"""  {bcolors.BOLD}weectl rest show [NAME ...]
+            [--config=FILENAME]{bcolors.ENDC}
+"""
+
+rest_usage = '\n     '.join((rest_list_usage, rest_run_usage, rest_show_usage))
+
+show_epilog = """Print, as indented JSON, what the station registry and the station census
+would send to weewx.com. Nothing is sent. Services that are not enabled are shown
+too, so you can see what would be sent before you turn them on. NAME can be
+StationRegistry (or registry) and StationCensus (or census). Notes go to stderr,
+so the output can be piped to other tools."""
 
 run_epilog = """In normal operation, WeeWX uploads to RESTful services only when a new archive
 record arrives. This command forces an upload of the most recent archive record,
@@ -80,6 +91,45 @@ def add_subparser(subparsers):
     run_rest_parser.set_defaults(func=weectllib.dispatch)
     run_rest_parser.set_defaults(action_func=run_rest)
 
+    # ---------- Action 'show' ----------
+    show_rest_parser = action_parser.add_parser('show',
+                                                description="Show what the station registry "
+                                                            "and census would send",
+                                                usage=rest_show_usage,
+                                                help='Show, as JSON, what the station registry '
+                                                     'and census would send',
+                                                epilog=show_epilog)
+    show_rest_parser.add_argument('--config',
+                                  metavar='FILENAME',
+                                  help=f'Path to configuration file. '
+                                       f'Default is "{weecfg.default_config_path}".')
+    show_rest_parser.add_argument('services',
+                                  nargs="*",
+                                  metavar='NAME',
+                                  help="Services to show, separated by spaces. "
+                                       "Names are case insensitive. "
+                                       "If not given, all of them are shown.")
+    show_rest_parser.set_defaults(func=dispatch_json)
+    show_rest_parser.set_defaults(action_func=show_rest)
+
+
+def dispatch_json(namespace):
+    """Like weectllib.dispatch(), but anything printed while starting up, such as which
+    configuration file is used, goes to stderr. Then stdout holds only the JSON."""
+    real_func = namespace.action_func
+
+    def action_func(config_dict, ns):
+        sys.stdout = real_stdout
+        real_func(config_dict, ns)
+
+    real_stdout = sys.stdout
+    namespace.action_func = action_func
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            weectllib.dispatch(namespace)
+    finally:
+        sys.stdout = real_stdout
+
 
 def list_rest(config_dict, _):
     weectllib.rest_actions.list_rest(config_dict)
@@ -87,3 +137,7 @@ def list_rest(config_dict, _):
 
 def run_rest(config_dict, namespace):
     weectllib.rest_actions.run_rest(config_dict, services=namespace.services)
+
+
+def show_rest(config_dict, namespace):
+    weectllib.rest_actions.show_rest(config_dict, services=namespace.services)

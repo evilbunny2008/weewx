@@ -111,6 +111,9 @@ always sent. Each of the other details can be left out.
         send_entry_path = false
 ```
 
+To see exactly what would be sent, without sending it, run
+[`weectl rest show`](../../utilities/weectl-rest.md#show-what-the-station-registry-and-census-would-send).
+
 When a configuration file is upgraded to version 5.7, the census is enabled
 only if the station was already registered, because the registry used to send
 these same details.

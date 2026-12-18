@@ -17,6 +17,8 @@ separate endpoint on weewx.com. Each detail can be turned off in section
 `[StdRESTful] / [[StationCensus]]`. The census identifies an installation by a
 UUID, which `weectl station create` and `weectl station upgrade` generate and
 store in `weewx.conf`, instead of by its URL.
+Run `weectl rest show` to see, as JSON, what the registry and the census
+would send, without sending it.
 
 
 ### 5.6.0 21-Nov-2026

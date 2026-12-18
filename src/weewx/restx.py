@@ -1592,22 +1592,12 @@ class StdStationRegistry(StdRESTful):
             log.info("StationRegistry: Registration not requested.")
             return
 
-        # Registry requires a valid station url
-        _registry_dict.setdefault('station_url',
-                                  self.engine.stn_info.station_url)
-        if _registry_dict['station_url'] is None:
-            log.info("StationRegistry: Station will not be registered: no station_url specified.")
+        try:
+            _registry_dict = StdStationRegistry.thread_kwargs(_registry_dict, config_dict,
+                                                              self.engine.stn_info)
+        except ValueError as e:
+            log.info("StationRegistry: Station will not be registered: %s", e)
             return
-
-        _registry_dict.setdefault('station_type',
-                                  config_dict['Station'].get('station_type', 'Unknown'))
-        _registry_dict.setdefault('description', self.engine.stn_info.location)
-        _registry_dict.setdefault('latitude', self.engine.stn_info.latitude_f)
-        _registry_dict.setdefault('longitude', self.engine.stn_info.longitude_f)
-        _registry_dict.setdefault('station_model', self.engine.stn_info.hardware)
-        # Delay the registration by a random amount so all stations don't hit the server
-        # at the same time.
-        _registry_dict.setdefault('delay_post', random.randint(0, 45))
 
         self.archive_queue = queue.Queue()
         self.archive_thread = StationRegistryThread(self.archive_queue,
@@ -1615,6 +1605,38 @@ class StdStationRegistry(StdRESTful):
         self.archive_thread.start()
         self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
         log.info("StationRegistry: Station will be registered.")
+
+    @staticmethod
+    def thread_kwargs(registry_dict, config_dict, stn_info):
+        """Work out the arguments for StationRegistryThread.
+
+        Args:
+            registry_dict (dict): The options from [StdRESTful] / [[StationRegistry]],
+                without 'register_this_station'. It is modified.
+            config_dict (dict): The full configuration dictionary.
+            stn_info (weewx.station.StationInfo): Information about the station.
+
+        Returns:
+            dict: Keyword arguments for StationRegistryThread.
+
+        Raises:
+            ValueError: If the station cannot be registered.
+        """
+        # Registry requires a valid station url
+        registry_dict.setdefault('station_url', stn_info.station_url)
+        if registry_dict['station_url'] is None:
+            raise ValueError("no station_url specified")
+
+        registry_dict.setdefault('station_type',
+                                 config_dict['Station'].get('station_type', 'Unknown'))
+        registry_dict.setdefault('description', stn_info.location)
+        registry_dict.setdefault('latitude', stn_info.latitude_f)
+        registry_dict.setdefault('longitude', stn_info.longitude_f)
+        registry_dict.setdefault('station_model', stn_info.hardware)
+        # Delay the registration by a random amount so all stations don't hit the server
+        # at the same time.
+        registry_dict.setdefault('delay_post', random.randint(0, 45))
+        return registry_dict
 
     def new_archive_record(self, event):
         self.archive_queue.put(event.record)
@@ -1759,41 +1781,65 @@ class StdStationCensus(StdRESTful):
         if _census_dict is None:
             return
 
+        try:
+            _census_dict = StdStationCensus.thread_kwargs(_census_dict, config_dict)
+        except ValueError as e:
+            log.info("StationCensus: Census not sent: %s", e)
+            return
+
+        self.archive_queue = queue.Queue()
+        self.archive_thread = StationCensusThread(self.archive_queue, **_census_dict)
+        self.archive_thread.start()
+        self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
+        log.info("StationCensus: Census will be sent. Optional fields: %s",
+                 ', '.join(_census_dict['optional_fields']) or 'none')
+
+    @staticmethod
+    def thread_kwargs(census_dict, config_dict, entry_path=None):
+        """Work out the arguments for StationCensusThread.
+
+        Args:
+            census_dict (dict): The options from [StdRESTful] / [[StationCensus]]. It is
+                modified.
+            config_dict (dict): The full configuration dictionary.
+            entry_path (str|None): The path to the program that runs WeeWX. Default is
+                None, which uses the program that is running now.
+
+        Returns:
+            dict: Keyword arguments for StationCensusThread.
+
+        Raises:
+            ValueError: If there is no valid station_uuid.
+        """
+        census_dict.pop('enable', None)
         # A valid UUID is required. It is used as the key.
-        station_uuid = _census_dict.pop('station_uuid', None)
+        station_uuid = census_dict.pop('station_uuid', None)
         try:
             station_uuid = str(uuid.UUID(str(station_uuid)))
         except (TypeError, ValueError):
-            log.info("StationCensus: Census not sent: no valid station_uuid in [StdRESTful] / "
-                     "[[StationCensus]]. Run 'weectl station upgrade' to generate one.")
-            return
+            raise ValueError("no valid station_uuid in [StdRESTful] / [[StationCensus]]. "
+                             "Run 'weectl station upgrade' to generate one.")
 
+        if entry_path is None:
+            # Find the top-level module. This is where the entry point will be.
+            entry_path = getattr(sys.modules['__main__'], '__file__', 'Unknown')
         fields = {
             'python_info': platform.python_version(),
             'platform_info': platform.platform(),
             'config_path': config_dict.get('config_path', 'Unknown'),
-            # Find the top-level module. This is where the entry point will be.
-            'entry_path': getattr(sys.modules['__main__'], '__file__', 'Unknown'),
+            'entry_path': entry_path,
         }
         optional = {}
         for option, field in StdStationCensus.OPTIONAL_FIELDS.items():
-            if to_bool(_census_dict.pop(option, True)):
+            if to_bool(census_dict.pop(option, True)):
                 optional[field] = fields[field]
 
-        _census_dict.pop('enable', None)
+        census_dict['station_uuid'] = station_uuid
+        census_dict['optional_fields'] = optional
         # Delay the post by a random amount so all stations don't hit the server
         # at the same time.
-        _census_dict.setdefault('delay_post', random.randint(0, 45))
-
-        self.archive_queue = queue.Queue()
-        self.archive_thread = StationCensusThread(self.archive_queue,
-                                                  station_uuid=station_uuid,
-                                                  optional_fields=optional,
-                                                  **_census_dict)
-        self.archive_thread.start()
-        self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
-        log.info("StationCensus: Census will be sent. Optional fields: %s",
-                 ', '.join(optional) or 'none')
+        census_dict.setdefault('delay_post', random.randint(0, 45))
+        return census_dict
 
     def new_archive_record(self, event):
         self.archive_queue.put(event.record)

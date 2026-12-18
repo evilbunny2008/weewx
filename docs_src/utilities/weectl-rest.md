@@ -1,11 +1,12 @@
 # weectl rest
 
 Use the `weectl` subcommand `rest` to list the configured RESTful upload
-services, and to force an upload on demand.
+services, to force an upload on demand, and to show what the station registry
+and the station census would send.
 
 RESTful services are the uploaders that publish your data to online weather
 networks, such as the Weather Underground, CWOP, PWSWeather, WOW, AWEKAS, and
-the WeeWX station registry. They are configured in the `[StdRESTful]` section of
+the WeeWX station registry and census. They are configured in the `[StdRESTful]` section of
 `weewx.conf`.
 
 Specify `--help` to see the actions and options.
@@ -66,6 +67,44 @@ If no names are given, then all _enabled_ services will be run:
 
 Uploading will only be done to enabled services. If you name a service that is 
 not enabled, it will be skipped with a notice.
+
+## Show what the station registry and census would send
+
+    weectl rest show [NAME ...]
+        [--config=FILENAME]
+
+Prints, as indented JSON, what the [station registry](../reference/weewx-options/stdrestful.md#stationregistry)
+and the [station census](../reference/weewx-options/stdrestful.md#stationcensus)
+would send to weewx.com, and where. Nothing is sent. Services that are not
+enabled are shown too, so you can check what would be sent before turning them
+on. Use `NAME` to show only `StationRegistry` (or `registry`) or
+`StationCensus` (or `census`).
+
+Notes, such as a service not being enabled, go to stderr, so stdout holds only
+JSON and can be piped to other tools.
+
+```
+$ weectl rest show census
+Using configuration file /home/ted_user/weewx-data/weewx.conf
+StationCensus: entry_path is where weewxd appears to be installed; weewxd reports its own path.
+{
+  "StationCensus": {
+    "url": "https://weewx.com/api/v2/census/",
+    "body": {
+      "station_uuid": "680888cc-d15d-4123-9ac1-82272cc032ac",
+      "weewx_info": "5.7.0",
+      "python_info": "3.13.5",
+      "platform_info": "Linux-6.12.0-amd64-x86_64-with-glibc2.41",
+      "config_path": "/home/ted_user/weewx-data/weewx.conf",
+      "entry_path": "/home/ted_user/weewx-venv/bin/weewxd"
+    }
+  }
+}
+```
+
+Two values may differ from what `weewxd` sends. `station_model` comes from the
+driver when `weewxd` runs. `entry_path` is the path that `weewxd` reports for
+itself.
 
 ## Options
 
