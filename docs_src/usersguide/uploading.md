@@ -34,6 +34,19 @@ For configuration details consult the
 [`[[StationRegistry]]`](../reference/weewx-options/stdrestful/#stationregistry)
 section of the Reference Guide.
 
+### StationCensus
+
+Sends anonymous details about the installation, such as the Python version and
+platform, to weewx.com. The installation is identified by a randomly generated
+UUID, not by its URL. The WeeWX version is always sent. Each of the other
+details can be turned off.
+
+This is disabled by default.
+
+For configuration details consult the
+[`[[StationCensus]]`](../reference/weewx-options/stdrestful/#stationcensus)
+section of the Reference Guide.
+
 ### AWEKAS
 
 Posts your weather data to the 

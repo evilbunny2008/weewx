@@ -49,6 +49,14 @@ which has closed. Uploads to the Belgian site, WOW-BE, are not affected. Old
 configuration files that refer to `weewx.restx.StdWOW` will continue to work, but
 nothing will be uploaded.
 
+The station registry no longer sends the Python version, the platform, or the
+paths to the configuration file and to `weewxd`. It still sends the WeeWX
+version. Those details are now sent by a new service, `StdStationCensus`, to a
+separate endpoint on weewx.com. Each detail can be turned off in section
+`[StdRESTful] / [[StationCensus]]`. The census identifies an installation by a
+UUID, which `weectl station create` and `weectl station upgrade` generate and
+store in `weewx.conf`, instead of by its URL.
+
 
 ### 5.6.0 21-Nov-2026
 
