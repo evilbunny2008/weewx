@@ -44,6 +44,28 @@ sudo weectl station upgrade --config=/etc/weewx/other.conf
 
 ## Upgrading to V5.7
 
+### The station registry sends less, and there is a new station census
+
+The station registry no longer sends the Python version, the platform
+(`platform_info`), the path to the configuration file (`config_path`), or the
+path to `weewxd` (`entry_path`). It still sends the station URL, description,
+location, station type and model, and the WeeWX version.
+
+Those details are now sent by a new service, `weewx.restx.StdStationCensus`,
+to a separate endpoint on weewx.com. The census identifies an installation by
+a random UUID instead of by its URL, and each detail can be turned off. See
+[`[[StationCensus]]`](reference/weewx-options/stdrestful.md#stationcensus).
+
+When the configuration file is upgraded (`weectl station upgrade --what
+config`), the `[[StationCensus]]` section is added, a `station_uuid` is
+generated, and `StdStationCensus` is added to `restful_services`. The census is
+turned on only if `register_this_station` was already `true`, because those
+stations were already sending these details. Otherwise it is off. The DEB and
+RPM packages upgrade the configuration file for you. With pip or git, run the
+command yourself.
+
+To see what would be sent, without sending it, run `weectl rest show`.
+
 ### Cumulative plots have changed
 
 Previously, cumulative plots started at zero at the beginning of the plot, then

@@ -147,6 +147,11 @@ weectl station upgrade --what skins
 
 See the details below for [option `--what`](#what-option).
 
+Upgrading the configuration file (`--what config`) also adds the
+[`[[StationCensus]]`](../reference/weewx-options/stdrestful.md#stationcensus)
+section if it is missing, generates a `station_uuid` for it, and adds
+`weewx.restx.StdStationCensus` to the list of RESTful services.
+
 
 ## List drivers
 
@@ -238,6 +243,11 @@ will cause the defaults to be used for all values except `--driver`.
 Whether to include the station in the WeeWX registry and [map](https://weewx.com/stations.html).
 If you choose to register your station, you must also specify a unique URL for
 your station with option `--station-url`. Default is `n` (do not register).
+
+Registration does not turn on the [station census](../reference/weewx-options/stdrestful.md#stationcensus),
+which is set up separately in `weewx.conf`. Whatever you choose, the `create` and
+`reconfigure` actions make sure that `weewx.conf` holds a `station_uuid` for the
+census, and generate one if it does not.
 
 ### --skin-root=DIRECTORY
 
