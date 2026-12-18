@@ -10,7 +10,12 @@ only when the WeeWX engine receives a new archive record. These actions allow a
 RESTful upload to be forced manually, outside of the engine's scheduler.
 """
 
+import importlib.util
+import json
 import logging
+import os.path
+import queue
+import shutil
 import socket
 import sys
 
@@ -18,7 +23,9 @@ import weewx.engine
 import weewx.manager
 import weewx.restx
 import weeutil.weeutil
-from weeutil.weeutil import bcolors, timestamp_to_string
+import weewx.station
+from weeutil.config import accumulateLeaves
+from weeutil.weeutil import bcolors, timestamp_to_string, to_bool
 
 log = logging.getLogger('weectl-rest')
 
@@ -119,6 +126,116 @@ def run_rest(config_dict, services=None):
         engine.shutDown()
 
     print("Done.")
+
+
+# Services whose post can be shown with 'weectl rest show'. Each entry is
+# (config section, service class, thread class, option that turns it on).
+SHOWABLE = (
+    ('StationRegistry', 'weewx.restx.StdStationRegistry', 'weewx.restx.StationRegistryThread',
+     'register_this_station'),
+    ('StationCensus', 'weewx.restx.StdStationCensus', 'weewx.restx.StationCensusThread',
+     'enable'),
+)
+
+
+def show_rest(config_dict, services=None, out=None):
+    """Print, as indented JSON, what the station registry and the station census would send.
+
+    Nothing is sent. Notes, such as a service not being enabled, go to stderr, so that
+    stdout holds only JSON.
+
+    Args:
+        config_dict (dict): The configuration dictionary.
+        services (list[str]|None): The names of the services to show, such as
+            'StationCensus' or 'census'. If None or empty, show all of them.
+        out (file|None): Where to write the JSON. Default is stdout.
+
+    Returns:
+        dict: What was printed, keyed by service name.
+    """
+    out = out or sys.stdout
+
+    selected = []
+    for entry in SHOWABLE:
+        section, svc_path = entry[0], entry[1]
+        names = {section.lower(), svc_path.split('.')[-1].lower(),
+                 section.lower().replace('station', '')}
+        if not services or names & {s.lower() for s in services}:
+            selected.append(entry)
+    if services:
+        known = {n for e in SHOWABLE
+                 for n in (e[0].lower(), e[1].split('.')[-1].lower(),
+                           e[0].lower().replace('station', ''))}
+        for requested in services:
+            if requested.lower() not in known:
+                print(f"Cannot show service '{requested}'. Choose from: "
+                      f"{', '.join(e[0] for e in SHOWABLE)}.", file=sys.stderr)
+
+    configured = config_dict.get('Engine', {}).get('Services', {}).get('restful_services', [])
+    configured = weeutil.weeutil.option_as_list(configured) or []
+    stn_info = weewx.station.StationInfo(**config_dict.get('Station', {}))
+
+    result = {}
+    for section, svc_path, thread_path, flag in selected:
+        try:
+            site_dict = accumulateLeaves(config_dict['StdRESTful'][section], max_level=1)
+        except KeyError:
+            print(f"{section}: no [StdRESTful] / [[{section}]] section. Nothing to show.",
+                  file=sys.stderr)
+            continue
+        site_dict = dict(site_dict)
+        enabled = to_bool(site_dict.pop(flag, False))
+        service_class = weeutil.weeutil.get_object(svc_path)
+        thread_class = weeutil.weeutil.get_object(thread_path)
+        try:
+            if section == 'StationRegistry':
+                kwargs = service_class.thread_kwargs(site_dict, config_dict, stn_info)
+            else:
+                kwargs = service_class.thread_kwargs(site_dict, config_dict,
+                                                     entry_path=_weewxd_path())
+        except ValueError as e:
+            print(f"{section}: nothing would be sent: {e}", file=sys.stderr)
+            continue
+
+        # Build the thread, but do not start it. Then ask it for the body of the post.
+        thread = thread_class(queue.Queue(), **kwargs)
+        body, _ = thread.get_post_body(None)
+        result[section] = {'url': thread.format_url(None), 'body': json.loads(body)}
+
+        if not enabled:
+            print(f"{section}: not enabled ({flag} is false). This is what would be sent "
+                  f"if it were.", file=sys.stderr)
+        if svc_path not in configured:
+            print(f"{section}: {svc_path} is not in [Engine] / [[Services]] / "
+                  f"restful_services, so it will not run.", file=sys.stderr)
+        if section == 'StationRegistry':
+            print(f"{section}: station_model is taken from the driver when weewxd runs, "
+                  f"so it may differ.", file=sys.stderr)
+        if 'entry_path' in result[section]['body']:
+            print(f"{section}: entry_path is where weewxd appears to be installed; "
+                  f"weewxd reports its own path.", file=sys.stderr)
+
+    print(json.dumps(result, indent=2), file=out)
+    return result
+
+
+def _weewxd_path():
+    """Best guess at the path weewxd will report as its entry point. Prefer the weewxd
+    that sits beside the program that is running now, which is usually weectl."""
+    here = getattr(sys.modules['__main__'], '__file__', None)
+    if here:
+        here_dir = os.path.dirname(os.path.abspath(here))
+        for name in ('weewxd', 'weewxd.py'):
+            candidate = os.path.join(here_dir, name)
+            if os.path.isfile(candidate):
+                return candidate
+    path = shutil.which('weewxd')
+    if path:
+        return path
+    spec = importlib.util.find_spec('weewxd')
+    if spec and spec.origin:
+        return spec.origin
+    return 'Unknown'
 
 
 def _build_service_map(engine, config_dict):
