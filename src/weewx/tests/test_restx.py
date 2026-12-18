@@ -340,3 +340,63 @@ class TestWunderground:
 
         assert service.archive_thread.server_url == custom_url
         assert service.loop_thread.server_url == custom_url
+
+
+class TestStationRegistry:
+
+    def test_body_has_no_install_details(self):
+        q = queue.Queue()
+        thread = weewx.restx.StationRegistryThread(q, station_url='https://example.com',
+                                                   latitude=45.0, longitude=-122.0)
+        body, mime = thread.get_post_body(get_record())
+        import json
+        body = json.loads(body)
+        assert mime == 'application/json'
+        assert body['weewx_info'] == weewx.__version__
+        assert body['station_url'] == 'https://example.com'
+        for key in ('python_info', 'platform_info', 'config_path', 'entry_path'):
+            assert key not in body
+
+
+class TestStationCensus:
+    UUID = '2f1c5b8e-7d4a-4c1e-9b0a-1234567890ab'
+
+    def _make(self, **census):
+        config_dict = configobj.ConfigObj({
+            'config_path': '/etc/weewx/weewx.conf',
+            'StdRESTful': {'StationCensus': census},
+        })
+        engine = mock.MagicMock()
+        with mock.patch.object(weewx.restx.StationCensusThread, 'start'):
+            return weewx.restx.StdStationCensus(engine, config_dict)
+
+    def test_not_enabled(self):
+        service = self._make(station_uuid=self.UUID)
+        assert not hasattr(service, 'archive_thread')
+        service = self._make(enable='false', station_uuid=self.UUID)
+        assert not hasattr(service, 'archive_thread')
+
+    def test_bad_uuid(self):
+        for bad in ('', 'not-a-uuid'):
+            service = self._make(enable='true', station_uuid=bad)
+            assert not hasattr(service, 'archive_thread')
+
+    def test_all_fields(self):
+        import json
+        service = self._make(enable='true', station_uuid=self.UUID)
+        body = json.loads(service.archive_thread.get_post_body(get_record())[0])
+        assert body['station_uuid'] == self.UUID
+        assert body['weewx_info'] == weewx.__version__
+        assert body['config_path'] == '/etc/weewx/weewx.conf'
+        for key in ('python_info', 'platform_info', 'entry_path'):
+            assert key in body
+        assert 'station_url' not in body
+        assert service.archive_thread.post_interval == 86400
+
+    def test_optional_fields_off(self):
+        import json
+        service = self._make(enable='true', station_uuid=self.UUID,
+                             send_python_info='false', send_platform_info='false',
+                             send_config_path='false', send_entry_path='false')
+        body = json.loads(service.archive_thread.get_post_body(get_record())[0])
+        assert body == {'station_uuid': self.UUID, 'weewx_info': weewx.__version__}

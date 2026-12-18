@@ -54,6 +54,8 @@ def update_config(config_dict):
 
     update_to_v50(config_dict)
 
+    update_to_v57(config_dict)
+
 
 def merge_config(config_dict, template_dict):
     """Merge the template (distribution) dictionary into the user's dictionary.
@@ -964,6 +966,16 @@ def update_to_v50(config_dict):
         config_dict['WEEWX_ROOT_CONFIG'] = os.path.normpath(config_dict['WEEWX_ROOT_CONFIG'])
 
     config_dict['version'] = '5.0.0'
+
+
+def update_to_v57(config_dict):
+    """Update a configuration file to V5.7
+
+    - The station registry no longer sends details of the installation. Those moved to the
+      station census, which is keyed by a UUID. Add the [[StationCensus]] section and
+      service, and generate the UUID.
+    """
+    weecfg.inject_station_census(config_dict)
 
 
 # ==============================================================================

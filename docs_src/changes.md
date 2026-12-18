@@ -10,6 +10,14 @@ of `weewx.conf`, without the need to edit the file by hand.
 Cumulative plots have become more comprehensive, with the ability to reset the
 total at midnight, start of a week, month, or year. 
 
+The station registry no longer sends the Python version, the platform, or the
+paths to the configuration file and to `weewxd`. It still sends the WeeWX
+version. Those details are now sent by a new service, `StdStationCensus`, to a
+separate endpoint on weewx.com. Each detail can be turned off in section
+`[StdRESTful] / [[StationCensus]]`. The census identifies an installation by a
+UUID, which `weectl station create` and `weectl station upgrade` generate and
+store in `weewx.conf`, instead of by its URL.
+
 
 ### 5.6.0 21-Nov-2026
 

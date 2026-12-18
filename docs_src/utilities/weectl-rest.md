@@ -29,6 +29,7 @@ Using configuration file /home/ted_user/weewx-data/weewx.conf
 
 Service              Enabled   Class
 StationRegistry         N      weewx.restx.StdStationRegistry
+StationCensus           N      weewx.restx.StdStationCensus
 Wunderground            Y      weewx.restx.StdWunderground
 PWSweather              N      weewx.restx.StdPWSweather
 CWOP                    N      weewx.restx.StdCWOP

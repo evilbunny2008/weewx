@@ -341,3 +341,40 @@ class TestReconfigureStation:
             assert config_dict['StdReport']['SKIN_ROOT'] == 'skins'
             assert config_dict['StdReport']['HTML_ROOT'] == 'public_html'
             assert config_dict['DatabaseTypes']['SQLite']['SQLITE_ROOT'] == 'archive'
+
+
+class TestStationCensus:
+
+    def test_inject_new_install(self, config_dict):
+        assert not weecfg.is_valid_uuid(config_dict['StdRESTful']['StationCensus']['station_uuid'])
+        assert weecfg.inject_station_census(config_dict)
+        census = config_dict['StdRESTful']['StationCensus']
+        assert weecfg.is_valid_uuid(census['station_uuid'])
+        assert not weeutil.weeutil.to_bool(census['enable'])
+        # Running it again must keep the same UUID
+        old_uuid = census['station_uuid']
+        assert not weecfg.inject_station_census(config_dict)
+        assert census['station_uuid'] == old_uuid
+
+    def test_inject_upgrade(self, config_dict):
+        # Simulate an old config: no census section, no census service, registered station
+        del config_dict['StdRESTful']['StationCensus']
+        config_dict['StdRESTful']['StationRegistry']['register_this_station'] = True
+        services = config_dict['Engine']['Services']
+        services['restful_services'] = ['weewx.restx.StdStationRegistry',
+                                        'weewx.restx.StdWunderground']
+        weecfg.inject_station_census(config_dict)
+        census = config_dict['StdRESTful']['StationCensus']
+        assert weecfg.is_valid_uuid(census['station_uuid'])
+        assert weeutil.weeutil.to_bool(census['enable'])
+        assert services['restful_services'] == ['weewx.restx.StdStationRegistry',
+                                                'weewx.restx.StdStationCensus',
+                                                'weewx.restx.StdWunderground']
+
+    def test_create_has_uuid(self):
+        with tempfile.TemporaryDirectory(dir=test_dir) as weewx_root:
+            weectllib.station_actions.station_create(weewx_root=weewx_root, no_prompt=True)
+            config_dict = configobj.ConfigObj(os.path.join(weewx_root, 'weewx.conf'),
+                                              encoding='utf-8')
+            census = config_dict['StdRESTful']['StationCensus']
+            assert weecfg.is_valid_uuid(census['station_uuid'])

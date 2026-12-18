@@ -305,6 +305,7 @@ def config_config(config_dict,
     config_units(config_dict, unit_system=unit_system, no_prompt=no_prompt)
     config_driver(config_dict, driver=driver, no_prompt=no_prompt)
     config_registry(config_dict, register=register, station_url=station_url, no_prompt=no_prompt)
+    weecfg.inject_station_census(config_dict)
     config_roots(config_dict, skin_root, html_root, sqlite_root, user_root)
 
 

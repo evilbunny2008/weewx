@@ -8,6 +8,8 @@ import io
 import os.path
 import pytest
 import tempfile
+import uuid
+from unittest import mock
 
 import configobj
 
@@ -185,8 +187,10 @@ class TestUpgrade:
         # The current config file becomes the template:
         _, template = weecfg.read_config(current_config_dict_path)
 
-        # First update, then merge:
-        weecfg.update_config.update_and_merge(config_dict, template)
+        # First update, then merge. Pin the generated census UUID so the result is repeatable.
+        fixed_uuid = uuid.UUID('00000000-0000-4000-8000-000000000000')
+        with mock.patch('uuid.uuid4', return_value=fixed_uuid):
+            weecfg.update_config.update_and_merge(config_dict, template)
 
         with tempfile.NamedTemporaryFile() as fd:
             # Save it to the temporary file:
