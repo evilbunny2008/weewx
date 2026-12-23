@@ -76,3 +76,13 @@ def test_show_nothing_to_send(config_dict, capsys):
 def test_show_unknown_name(config_dict, capsys):
     assert _show(config_dict, ['bogus']) == {}
     assert "Cannot show service 'bogus'" in capsys.readouterr().err
+
+
+def test_show_not_upgraded(config_dict, capsys):
+    del config_dict['StdRESTful']['StationCensus']
+    result = _show(config_dict)
+    assert 'StationCensus' not in result
+    body = result['StationRegistry']['body']
+    assert body['config_path'] == '/etc/weewx/weewx.conf'
+    assert 'python_info' in body and 'entry_path' in body
+    assert 'no [[StationCensus]] section' in capsys.readouterr().err

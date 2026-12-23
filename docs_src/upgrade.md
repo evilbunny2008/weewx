@@ -64,6 +64,11 @@ stations were already sending these details. Otherwise it is off. The DEB and
 RPM packages upgrade the configuration file for you. With pip or git, run the
 command yourself.
 
+Until the configuration file is upgraded, it has no `[[StationCensus]]`
+section. A registered station then keeps sending all the details to the
+registry, as before, and the log says so when `weewxd` starts. Once the file is
+upgraded, the details go to the census instead, where each can be turned off.
+
 To see what would be sent, without sending it, run `weectl rest show`.
 
 ### Cumulative plots have changed
