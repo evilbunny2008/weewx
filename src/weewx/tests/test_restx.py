@@ -400,3 +400,42 @@ class TestStationCensus:
                              send_config_path='false', send_entry_path='false')
         body = json.loads(service.archive_thread.get_post_body(get_record())[0])
         assert body == {'station_uuid': self.UUID, 'weewx_info': weewx.__version__}
+
+
+class TestRegistryLegacyMode:
+    """A weewx.conf that was not upgraded to 5.7 has no [[StationCensus]] section. Then the
+    registry keeps sending the installation details, as WeeWX 5.6 and earlier did."""
+
+    @staticmethod
+    def _kwargs(config_dict):
+        stn_info = mock.MagicMock(station_url='https://acme-weather.net', location='Test',
+                                  latitude_f=45.0, longitude_f=-122.0, hardware='Vantage')
+        return weewx.restx.StdStationRegistry.thread_kwargs({}, config_dict, stn_info,
+                                                            entry_path='/usr/bin/weewxd')
+
+    def _body(self, config_dict):
+        import json
+        thread = weewx.restx.StationRegistryThread(queue.Queue(), **self._kwargs(config_dict))
+        return json.loads(thread.get_post_body(get_record())[0])
+
+    def test_no_census_section_sends_everything(self):
+        config_dict = {'config_path': '/etc/weewx/weewx.conf',
+                       'Station': {'station_type': 'Vantage'},
+                       'StdRESTful': {'StationRegistry': {'register_this_station': 'true'}}}
+        body = self._body(config_dict)
+        assert body['station_url'] == 'https://acme-weather.net'
+        assert body['weewx_info'] == weewx.__version__
+        assert body['config_path'] == '/etc/weewx/weewx.conf'
+        assert body['entry_path'] == '/usr/bin/weewxd'
+        for key in ('python_info', 'platform_info'):
+            assert body[key]
+
+    @pytest.mark.parametrize('census', [{'enable': 'false'}, {'enable': 'true'}])
+    def test_census_section_present_sends_no_details(self, census):
+        config_dict = {'config_path': '/etc/weewx/weewx.conf',
+                       'Station': {'station_type': 'Vantage'},
+                       'StdRESTful': {'StationRegistry': {'register_this_station': 'true'},
+                                      'StationCensus': census}}
+        body = self._body(config_dict)
+        for key in ('python_info', 'platform_info', 'config_path', 'entry_path'):
+            assert key not in body

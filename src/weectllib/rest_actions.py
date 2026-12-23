@@ -189,7 +189,8 @@ def show_rest(config_dict, services=None, out=None):
         thread_class = weeutil.weeutil.get_object(thread_path)
         try:
             if section == 'StationRegistry':
-                kwargs = service_class.thread_kwargs(site_dict, config_dict, stn_info)
+                kwargs = service_class.thread_kwargs(site_dict, config_dict, stn_info,
+                                                     entry_path=_weewxd_path())
             else:
                 kwargs = service_class.thread_kwargs(site_dict, config_dict,
                                                      entry_path=_weewxd_path())
@@ -211,6 +212,10 @@ def show_rest(config_dict, services=None, out=None):
         if section == 'StationRegistry':
             print(f"{section}: station_model is taken from the driver when weewxd runs, "
                   f"so it may differ.", file=sys.stderr)
+            if kwargs.get('legacy_fields'):
+                print(f"{section}: there is no [[StationCensus]] section, so installation "
+                      f"details are sent with the registration. Run 'weectl station "
+                      f"upgrade --what config' to move them to the census.", file=sys.stderr)
         if 'entry_path' in result[section]['body']:
             print(f"{section}: entry_path is where weewxd appears to be installed; "
                   f"weewxd reports its own path.", file=sys.stderr)

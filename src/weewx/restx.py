@@ -1574,7 +1574,18 @@ class StdStationRegistry(StdRESTful):
     The station_url is the unique key by which a station is identified.
 
     Information about the installation itself (Python version, platform, and
-    paths) is no longer sent to the registry. See StdStationCensus.
+    paths) is sent to the station census instead. See StdStationCensus.
+
+    However, if weewx.conf has no [StdRESTful] / [[StationCensus]] section, the
+    configuration file has not been upgraded to 5.7, and the census is not set up.
+    Then the registry sends these details too, as WeeWX 5.6 and earlier did:
+
+        python_info      The version of Python. E.g., "3.7.10"
+        platform_info    As returned by platform.platform()
+        config_path      Where the configuration file is located.
+        entry_path       The path to the top-level module (usually where weewxd is located)
+
+    Once the configuration file is upgraded, they are no longer sent to the registry.
     """
 
     registry_url = 'https://weewx.com/api/v2/stations/'
@@ -1605,9 +1616,14 @@ class StdStationRegistry(StdRESTful):
         self.archive_thread.start()
         self.bind(weewx.NEW_ARCHIVE_RECORD, self.new_archive_record)
         log.info("StationRegistry: Station will be registered.")
+        if 'legacy_fields' in _registry_dict:
+            log.info("StationRegistry: No [[StationCensus]] section in [StdRESTful], so "
+                     "installation details are sent with the registration, as before. "
+                     "Run 'weectl station upgrade --what config' to send them to the "
+                     "station census instead, where each can be turned off.")
 
     @staticmethod
-    def thread_kwargs(registry_dict, config_dict, stn_info):
+    def thread_kwargs(registry_dict, config_dict, stn_info, entry_path=None):
         """Work out the arguments for StationRegistryThread.
 
         Args:
@@ -1615,6 +1631,9 @@ class StdStationRegistry(StdRESTful):
                 without 'register_this_station'. It is modified.
             config_dict (dict): The full configuration dictionary.
             stn_info (weewx.station.StationInfo): Information about the station.
+            entry_path (str|None): The path to the program that runs WeeWX, sent only if
+                the census is not set up. Default is None, which uses the program that is
+                running now.
 
         Returns:
             dict: Keyword arguments for StationRegistryThread.
@@ -1633,6 +1652,10 @@ class StdStationRegistry(StdRESTful):
         registry_dict.setdefault('latitude', stn_info.latitude_f)
         registry_dict.setdefault('longitude', stn_info.longitude_f)
         registry_dict.setdefault('station_model', stn_info.hardware)
+        # If weewx.conf has not been upgraded to have a census section, keep sending the
+        # installation details to the registry, as older versions did.
+        if 'StationCensus' not in config_dict.get('StdRESTful', {}):
+            registry_dict['legacy_fields'] = installation_details(config_dict, entry_path)
         # Delay the registration by a random amount so all stations don't hit the server
         # at the same time.
         registry_dict.setdefault('delay_post', random.randint(0, 45))
@@ -1654,6 +1677,7 @@ class StationRegistryThread(RESTThread):
                  description="Unknown",
                  station_type="Unknown",
                  station_model="Unknown",
+                 legacy_fields=None,
                  post_interval=86400,
                  timeout=60,
                  **kwargs):
@@ -1674,6 +1698,8 @@ class StationRegistryThread(RESTThread):
             the driver used by the station. Default is 'Unknown'
           station_model (str): The hardware model, typically the hardware_name property provided
            by the driver. Default is 'Unknown'.
+          legacy_fields (dict|None): Installation details to send as well, for a configuration
+            that has no census section. Default is None (send none).
           post_interval (int): How long to wait between posts.
             Default is 86400 seconds (1 day).
           timeout (int): How long to wait for the server to respond before giving up.
@@ -1693,6 +1719,7 @@ class StationRegistryThread(RESTThread):
         self.description = weeutil.weeutil.list_as_string(description)
         self.station_type = station_type
         self.station_model = station_model
+        self.legacy_fields = dict(legacy_fields or {})
         # Don't allow registering more often than once an hour
         if self.post_interval is None or self.post_interval < 86400:
             log.debug("%s: Registration interval '%s' too short. Set to 86400.",
@@ -1715,6 +1742,7 @@ class StationRegistryThread(RESTThread):
                 'station_model': self.station_model,
                 'weewx_info': weewx.__version__,
             }
+        body.update(self.legacy_fields)
         json_body = json.dumps(body)
         return json_body, 'application/json'
 
@@ -1729,6 +1757,29 @@ class StationRegistryThread(RESTThread):
         for line in response:
             if line.startswith(b'FAIL'):
                 raise FailedPost(line)
+
+
+def installation_details(config_dict, entry_path=None):
+    """Return the details about this installation that the census (or, for a configuration
+    that has not been upgraded, the registry) sends.
+
+    Args:
+        config_dict (dict): The configuration dictionary.
+        entry_path (str|None): The path to the program that runs WeeWX. Default is None,
+            which uses the program that is running now.
+
+    Returns:
+        dict: Keys python_info, platform_info, config_path and entry_path.
+    """
+    if entry_path is None:
+        # Find the top-level module. This is where the entry point will be.
+        entry_path = getattr(sys.modules['__main__'], '__file__', 'Unknown')
+    return {
+        'python_info': platform.python_version(),
+        'platform_info': platform.platform(),
+        'config_path': config_dict.get('config_path', 'Unknown'),
+        'entry_path': entry_path,
+    }
 
 
 # ==============================================================================
@@ -1821,15 +1872,7 @@ class StdStationCensus(StdRESTful):
             raise ValueError("no valid station_uuid in [StdRESTful] / [[StationCensus]]. "
                              "Run 'weectl station upgrade --what config' to generate one.")
 
-        if entry_path is None:
-            # Find the top-level module. This is where the entry point will be.
-            entry_path = getattr(sys.modules['__main__'], '__file__', 'Unknown')
-        fields = {
-            'python_info': platform.python_version(),
-            'platform_info': platform.platform(),
-            'config_path': config_dict.get('config_path', 'Unknown'),
-            'entry_path': entry_path,
-        }
+        fields = installation_details(config_dict, entry_path)
         optional = {}
         for option, field in StdStationCensus.OPTIONAL_FIELDS.items():
             if to_bool(census_dict.pop(option, True)):

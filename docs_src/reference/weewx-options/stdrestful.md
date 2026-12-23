@@ -45,6 +45,11 @@ platform and the installation paths, are not sent to the registry. They can be
 sent separately, and anonymously, using the
 [station census](#stationcensus).
 
+The exception is a configuration file that has not been upgraded to version
+5.7, and so has no `[[StationCensus]]` section. Then the registry sends these
+details too, as earlier versions did. Run `weectl station upgrade --what
+config` to move them to the census.
+
 To add your station to this list, you must do two things:
 
 1. Enable the station registry by setting option `register_this_station` to
