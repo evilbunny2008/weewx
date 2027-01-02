@@ -87,6 +87,7 @@ import datetime
 import http.client
 import logging
 import math
+import os.path
 import platform
 import queue
 import random
@@ -1754,6 +1755,25 @@ class StationRegistryThread(RESTThread):
                 raise FailedPost(line)
 
 
+# The parts of a path that are common enough to say nothing about who owns the computer.
+COMMON_PATH_PARTS = frozenset((
+    '', '~', '.venv', 'Library', 'Unknown', 'bin', 'dist-packages', 'etc', 'lib', 'lib64', 'local',
+    'opt', 'share', 'site-packages', 'src', 'usr', 'var', 'venv', 'weectl', 'weectl.py', 'weewx',
+    'weewx-data', 'weewx-venv', 'weewx.conf', 'weewxd', 'weewxd.py'))
+
+
+def mask_path(path):
+    """Hide the parts of a path that could identify someone.
+
+    The home directory becomes '~', and any name that is not a standard one becomes '*'. This
+    still shows how WeeWX was installed. For example, '/home/ted/weewx-data/teds.conf' becomes
+    '~/weewx-data/*'.
+    """
+    path = re.sub(r'^(/usr)?/(home|Users)/[^/]+|^/root(?=/|$)', '~', os.path.normpath(path))
+    return '/'.join(part if part in COMMON_PATH_PARTS or re.fullmatch(r'python[\d.]*', part)
+                    else '*' for part in path.split('/'))
+
+
 def installation_details(config_dict, entry_path=None):
     """Return the details about this installation that the census (or, for a configuration
     that has not been upgraded, the registry) sends.
@@ -1764,7 +1784,8 @@ def installation_details(config_dict, entry_path=None):
             which uses the program that is running now.
 
     Returns:
-        dict: Keys python_info, platform_info, config_path and entry_path.
+        dict: Keys python_info, platform_info, config_path and entry_path. Names that could
+            identify someone are masked in the two paths.
     """
     if entry_path is None:
         # Find the top-level module. This is where the entry point will be.
@@ -1772,8 +1793,8 @@ def installation_details(config_dict, entry_path=None):
     return {
         'python_info': platform.python_version(),
         'platform_info': platform.platform(),
-        'config_path': config_dict.get('config_path', 'Unknown'),
-        'entry_path': entry_path,
+        'config_path': mask_path(config_dict.get('config_path', 'Unknown')),
+        'entry_path': mask_path(entry_path),
     }
 
 

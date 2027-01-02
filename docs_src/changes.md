@@ -57,7 +57,8 @@ separate endpoint on weewx.com. Each detail can be turned off in section
 UUID, which `weectl station create`, `weectl station reconfigure` and
 `weectl station upgrade --what config` generate and store in `weewx.conf`,
 instead of by its URL. It is sent at a random time each day, to make it harder to
-match to a registration. If `weewx.conf` has not been upgraded, and so has no
+match to a registration, and names that could identify someone are hidden in the
+paths. If `weewx.conf` has not been upgraded, and so has no
 `[[StationCensus]]` section, the registry keeps sending all the details, as
 before.
 Run `weectl rest show` to see, as JSON, what the registry and the census

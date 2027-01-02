@@ -503,6 +503,26 @@ class TestStationRegistry:
             assert key not in body
 
 
+@pytest.mark.parametrize('path, expected', [
+    ('/etc/weewx/weewx.conf', '/etc/weewx/weewx.conf'),
+    ('/usr/share/weewx/weewxd.py', '/usr/share/weewx/weewxd.py'),
+    ('/home/ted/weewx-data/weewx.conf', '~/weewx-data/weewx.conf'),
+    ('/home/ted/teds-weather/teds.conf', '~/*/*'),
+    ('/Users/ted/weewx-venv/lib/python3.13/site-packages/weewxd.py',
+     '~/weewx-venv/lib/python3.13/site-packages/weewxd.py'),
+    ('/root/weewx-data/weewx.conf', '~/weewx-data/weewx.conf'),
+    ('/etc/weewx/ted.conf', '/etc/weewx/*'),
+    ('/mnt/ted/home/../weewx/weewx.conf', '/*/*/weewx/weewx.conf'),
+    ('/home/ted', '~'),
+    ('Unknown', 'Unknown'),
+])
+def test_mask_path(path, expected):
+    masked = weewx.restx.mask_path(path)
+    assert masked == expected
+    # The server masks paths too. Masking twice must not change anything.
+    assert weewx.restx.mask_path(masked) == masked
+
+
 class TestStationCensus:
     UUID = '2f1c5b8e-7d4a-4c1e-9b0a-1234567890ab'
 

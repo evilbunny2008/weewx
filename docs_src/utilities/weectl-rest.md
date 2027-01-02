@@ -95,8 +95,8 @@ StationCensus: entry_path is where weewxd appears to be installed; weewxd report
       "weewx_info": "5.7.0",
       "python_info": "3.13.5",
       "platform_info": "Linux-6.12.0-amd64-x86_64-with-glibc2.41",
-      "config_path": "/home/ted_user/weewx-data/weewx.conf",
-      "entry_path": "/home/ted_user/weewx-venv/bin/weewxd"
+      "config_path": "~/weewx-data/weewx.conf",
+      "entry_path": "~/weewx-venv/bin/weewxd"
     }
   }
 }
@@ -105,6 +105,8 @@ StationCensus: entry_path is where weewxd appears to be installed; weewxd report
 Two values may differ from what `weewxd` sends. `station_model` comes from the
 driver when `weewxd` runs. `entry_path` is the path that `weewxd` reports for
 itself.
+
+Names that could identify you are hidden in the two paths, as shown here.
 
 ## Options
 

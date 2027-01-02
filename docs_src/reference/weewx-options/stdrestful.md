@@ -107,8 +107,13 @@ always sent. Each of the other details can be left out.
 The census is designed to be hard to match to a station on the map. It does not
 include the URL or the location, it is sent at a random time each day, and the
 server stores only the date. Matching them may still be possible, for example
-if your details are unusual, or if a path includes your name. You can turn off
-any detail that you do not want to send.
+if your details are unusual. You can turn off any detail that you do not want to
+send.
+
+Names that could identify you are hidden in the two paths. Your home directory
+is sent as `~`, and any file or directory name that is not a standard one is
+sent as `*`. For example, `/home/ted/weewx-data/teds.conf` is sent as
+`~/weewx-data/*`.
 
 ``` ini
 [StdRestful]
