@@ -36,7 +36,7 @@ section of the Reference Guide.
 
 ### StationCensus
 
-Sends anonymous details about the installation, such as the Python version and
+Sends details about the installation, such as the Python version and
 platform, to weewx.com. The installation is identified by a randomly generated
 UUID, not by its URL. The WeeWX version is always sent. Each of the other
 details can be turned off.

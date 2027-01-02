@@ -538,6 +538,34 @@ class TestStationCensus:
         assert 'station_url' not in body
         assert service.archive_thread.post_interval == 86400
 
+    def _thread(self):
+        return weewx.restx.StationCensusThread(queue.Queue(), station_uuid=self.UUID)
+
+    def test_random_time(self):
+        """One census per UTC date, at a different time each day"""
+        thread = self._thread()
+        start = 1798866000
+        sent = []
+        with mock.patch('weewx.restx.time.time') as now:
+            for now.return_value in range(start, start + 60 * 86400, 300):
+                if not thread.skip_this_post(now.return_value):
+                    sent.append(now.return_value)
+        assert sent[0] - start <= 86400 + 300
+        dates = [ts // 86400 for ts in sent]
+        assert len(set(dates)) == len(dates)
+        assert 57 <= len(sent) <= 61
+        gaps = {b - a for a, b in zip(sent, sent[1:])}
+        assert len(gaps) > 20
+        assert len({ts % 86400 for ts in sent}) > 20
+
+    def test_not_sent_on_startup(self):
+        """Catching up on old records does not cause a census to be sent"""
+        thread = self._thread()
+        with mock.patch('weewx.restx.random.uniform', return_value=3600), \
+                mock.patch('weewx.restx.time.time', return_value=1798866000):
+            for age in range(86400 * 3, 0, -300):
+                assert thread.skip_this_post(1798866000 - age)
+
     def test_optional_fields_off(self):
         import json
         service = self._make(enable='true', station_uuid=self.UUID,

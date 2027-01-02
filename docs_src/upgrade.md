@@ -53,7 +53,8 @@ location, station type and model, and the WeeWX version.
 
 Those details are now sent by a new service, `weewx.restx.StdStationCensus`,
 to a separate endpoint on weewx.com. The census identifies an installation by
-a random UUID instead of by its URL, and each detail can be turned off. See
+a random UUID instead of by its URL, is sent at a random time each day, and lets
+you turn off each detail. See
 [`[[StationCensus]]`](reference/weewx-options/stdrestful.md#stationcensus).
 
 When the configuration file is upgraded (`weectl station upgrade --what

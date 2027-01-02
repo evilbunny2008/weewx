@@ -849,7 +849,7 @@ def inject_station_census(config_dict):
         restful.comments['StationCensus'] = ['']
         census = restful['StationCensus']
         census.comments['enable'] = [
-            "# To send anonymous details about this installation to weewx.com, set",
+            "# To send details about this installation to weewx.com, set",
             "# this to true. The installation is identified by station_uuid, not by",
             "# its URL. No meteorological data, and no location, is sent.",
         ]
