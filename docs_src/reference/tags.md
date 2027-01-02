@@ -229,7 +229,9 @@ These always work:
 | `$almanac.moon_fullness`                         | How full the moon is, as a percentage                  |
 | `$almanac.hasExtras`                             | Whether the tags below will work                       |
 
-These need PyEphem or another almanac extension:
+These need the Skyfield extension or PyEphem. Skyfield is recommended, because
+PyEphem is deprecated and its data is no longer updated. See [Almanac
+extensions](../custom/cheetah-generator.md#almanac-extensions).
 
 | Tag                                              | What it shows                                          |
 |--------------------------------------------------|--------------------------------------------------------|
