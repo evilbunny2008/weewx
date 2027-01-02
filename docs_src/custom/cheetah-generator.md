@@ -219,6 +219,9 @@ changes and test often. Use the utility [weectl report
 run](../utilities/weectl-report.md#run-reports-on-demand) to speed up the
 process.
 
+For a short list of all the tags that come with WeeWX, see the [_Tag quick
+reference_](../reference/tags.md).
+
 Here are some examples of tags:
 
 ```

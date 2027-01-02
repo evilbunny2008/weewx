@@ -123,6 +123,7 @@ nav = [
             { "[CopyGenerator]" = "reference/skin-options/copygenerator.md" },
             { "[Generators]" = "reference/skin-options/generators.md" },
         ] },
+        { "Tag quick reference" = "reference/tags.md" },
         { "Aggregation types" = "reference/aggtypes.md" },
         { Durations = "reference/durations.md" },
         { Units = "reference/units.md" },
