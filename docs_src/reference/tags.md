@@ -8,8 +8,7 @@ It is a list to look things up in. For full explanations, see
 [_The Cheetah generator_](../custom/cheetah-generator.md).
 
 It cannot list every tag you might have. Extensions can
-[add their own](../custom/cheetah-generator.md#defining-new-tags), and so can
-the `[Extras]` section of a skin.
+[add their own](../custom/cheetah-generator.md#defining-new-tags).
 
 ## How a tag is put together
 
@@ -18,26 +17,29 @@ brackets are optional.
 
 ```
 $current.observation[.unit][.format]
-$period.observation.aggregation[.unit][.format]
+$time_period.observation.aggregation[.unit][.format]
 ```
+
+Here, `$time_period` stands for a tag such as `$day` or `$month`. They are listed
+under [Time periods](#time-periods).
 
 | Tag                                  | What it shows                                        |
 |--------------------------------------|------------------------------------------------------|
-| `$current.outTemp`                   | The temperature now                                  |
+| `$current.outTemp`                   | The current temperature                              |
 | `$day.outTemp.max`                   | Today's maximum                                      |
 | `$day.outTemp.maxtime`               | When it happened                                     |
 | `$day.outTemp.max.degree_C`          | Today's maximum, in °C                               |
 | `$day.outTemp.max.format("%.0f")`    | Today's maximum, with no decimals                    |
 | `$week(weeks_ago=1).rain.sum`        | Last week's rain                                     |
 
-A tag always starts with a period, or with one of the other names on this page.
-An observation type on its own, such as `$outTemp.last`, does not work.
+A tag for weather data always starts with a time period, such as `$current` or
+`$day`. An observation type on its own, such as `$outTemp.last`, does not work.
 
 ### The last good reading
 
 `$current` and `$latest` show `N/A` if the record they use has no value
 for that observation type. To get the last value that was actually recorded,
-use aggregation `last` with a period that is long enough to include it:
+use aggregation type `last` with a time period that is long enough to include it:
 
 | Tag                                  | What it shows                                        |
 |--------------------------------------|------------------------------------------------------|
@@ -59,9 +61,9 @@ Use `.dateTime` for the time of the record, such as `$current.dateTime`.
 See [`$current`](../custom/cheetah-generator.md#time-period-current) and
 [`$latest`](../custom/cheetah-generator.md#time-period-latest).
 
-## Periods
+## Time periods
 
-| Tag            | Period                                      | Earlier periods                          |
+| Tag            | Time period                                 | Earlier time periods                     |
 |----------------|---------------------------------------------|------------------------------------------|
 | `$hour`        | This hour                                   | `$hour(hours_ago=1)`                     |
 | `$day`         | Today, since midnight                       | `$day(days_ago=1)`                       |
@@ -77,7 +79,7 @@ See [`$current`](../custom/cheetah-generator.md#time-period-current) and
 
 `$span` takes `time_delta` (in seconds), `hour_delta`, `day_delta` and
 `week_delta`, which are added together. It also takes `boundary='midnight'`,
-which starts the period at midnight.
+which starts the time period at midnight.
 
 All of these, and `$current`, `$latest` and `$trend`, can take `data_binding`
 to [use another database](../custom/multiple-bindings.md).
@@ -85,17 +87,17 @@ to [use another database](../custom/multiple-bindings.md).
 See [Aggregation periods](../custom/cheetah-generator.md#aggregation-periods)
 and [`$span`](../custom/cheetah-generator.md#tag-span).
 
-### About the period itself
+### About the time period itself
 
 | Tag               | What it shows          |
 |-------------------|------------------------|
-| `$month.start`    | When the period starts |
-| `$month.end`      | When the period ends   |
-| `$month.length`   | How long it is         |
+| `$month.start`    | When the month starts  |
+| `$month.end`      | When the month ends    |
+| `$month.length`   | How long the month is  |
 
 See [start, end, and dateTime](../custom/cheetah-generator.md#start-end-and-datetime).
 
-### Looping over a period
+### Looping over a time period
 
 Use these in a `#for` loop, such as `#for $day in $month.days`.
 
@@ -124,12 +126,12 @@ them work with every observation type. Each is explained in
 | First and last good value                | `first`, `last`                                             |
 | When they were recorded                  | `firsttime`, `lasttime`                                     |
 | Average and total                        | `avg`, `sum`, `rms`                                         |
-| Change over the period                   | `diff`, `tderiv`                                            |
+| Change over the time period              | `diff`, `tderiv`                                            |
 | Wind                                     | `gustdir`, `vecavg`, `vecdir`                               |
 | Whether there is data, and how much      | `exists`, `has_data`, `not_null`, `count`                   |
 
-The next group works from daily values, so the period must be a day or longer.
-The ones with `(val)` need a value with its unit, such as
+The next group works from daily values, so the time period must be a day
+or longer. The ones with `(val)` need a value with its unit, such as
 `$month.outTemp.max_ge((30, 'degree_C', 'group_temperature'))`.
 
 | To get                                   | Use                                                         |
@@ -169,7 +171,7 @@ These go at the end of a tag.
 | `.ordinal_compass`                 | Shows a direction as letters, such as `SW`                          |
 | `.round(1)`                        | Rounds the value. Meant for raw data and JSON                       |
 | `.json`                            | Gives the value as JSON                                             |
-| `.raw`                             | Gives the plain value, for doing sums. It can be `None`             |
+| `.raw`                             | Gives the plain value, for arithmetic. It can be `None`             |
 
 See [Unit conversion](../custom/cheetah-generator.md#unit-conversion-options)
 and [Formatting options](../custom/cheetah-generator.md#formatting-options).
@@ -178,9 +180,9 @@ and [Formatting options](../custom/cheetah-generator.md#formatting-options).
 
 | Tag                                   | What it shows                                  |
 |---------------------------------------|------------------------------------------------|
-| `$trend.barometer`                    | The change over the usual trend time           |
+| `$trend.barometer`                    | The change over the default trend time         |
 | `$trend(time_delta=3600).barometer`   | The change over the last hour                  |
-| `$trend.time_delta`                   | The usual trend time                           |
+| `$trend.time_delta`                   | The default trend time                         |
 
 See [`$trend`](../custom/cheetah-generator.md#tag-trend).
 
@@ -188,7 +190,7 @@ See [`$trend`](../custom/cheetah-generator.md#tag-trend).
 
 | Tag                         | What it shows                                       |
 |-----------------------------|-----------------------------------------------------|
-| `$obs.label.outTemp`        | The name of the observation type, for people        |
+| `$obs.label.outTemp`        | The descriptive name, such as `Outside Temperature` |
 | `$unit.label.outTemp`       | Its unit label, such as `°C`                        |
 | `$unit.unit_type.outTemp`   | Its unit, such as `degree_C`                        |
 | `$unit.format.outTemp`      | Its format, such as `%.1f`                          |

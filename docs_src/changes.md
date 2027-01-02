@@ -49,6 +49,8 @@ which has closed. Uploads to the Belgian site, WOW-BE, are not affected. Old
 configuration files that refer to `weewx.restx.StdWOW` will continue to work, but
 nothing will be uploaded.
 
+Added a quick reference for the tags that come with WeeWX to the Reference guide.
+
 
 ### 5.6.0 21-Nov-2026
 
